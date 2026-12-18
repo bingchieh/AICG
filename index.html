@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>符咒學</title>
+  <link rel="stylesheet" href="./style.css?v=20261218" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>符咒學</h1>
+    </div>
+    <nav class="tabs">
+      <button id="tabBtnPicker" class="tab-btn active" onclick="switchTab('picker')">挑選符咒</button>
+      <button id="tabBtnNotes" class="tab-btn" onclick="switchTab('notes')">符咒學筆記</button>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-btn" onclick="toggleTheme()" title="切換深淺色">◐</button>
+      <button class="icon-btn" onclick="exportBackup()" title="匯出備份 JSON">↓</button>
+      <label class="icon-btn" title="匯入備份 JSON">
+        ↑
+        <input type="file" accept=".json" hidden onchange="importBackup(event)" />
+      </label>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 分頁一：挑選符咒 -->
+    <section id="viewPicker" class="view active">
+      <div class="toolbar">
+        <input id="searchInput" class="input" type="text" placeholder="搜尋中文或英文關鍵字..." oninput="renderCards()" />
+        <div id="categoryBar" class="chip-bar"></div>
+      </div>
+      <div id="cardGrid" class="card-grid"></div>
+    </section>
+
+    <!-- 分頁二：符咒學筆記 -->
+    <section id="viewNotes" class="view">
+      <div class="toolbar notes-toolbar">
+        <div class="notes-filter-row">
+          <select id="filterPlatform" class="input select-sm" onchange="renderNotes()">
+            <option value="">全部平台</option>
+          </select>
+          <input id="noteSearchInput" class="input" type="text" placeholder="搜尋咒語、模型或標籤..." oninput="renderNotes()" />
+        </div>
+        <div class="notes-actions">
+          <button class="btn-secondary" onclick="openPlatformModal()">管理平台</button>
+          <button class="btn-primary fab-inline" onclick="openNoteModal()" title="新增筆記">＋</button>
+        </div>
+      </div>
+      <div id="notesGrid" class="notes-grid"></div>
+    </section>
+  </main>
+
+  <!-- 底部浮動列 -->
+  <footer id="selectionBar" class="selection-bar">
+    <div class="selection-info">
+      <span id="selectedCount" class="count-badge">0</span>
+      <div id="selectedPreview" class="preview-text">尚未勾選任何標籤</div>
+    </div>
+    <div class="selection-actions">
+      <button class="btn-secondary" onclick="clearSelection()">清空</button>
+      <button class="btn-secondary" onclick="copyTags()">抄錄</button>
+      <button class="btn-primary" onclick="copyChant()">詠唱</button>
+    </div>
+  </footer>
+
+  <!-- 新增/編輯筆記彈窗 -->
+  <div id="noteModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="noteModalTitle">新增筆記</h2>
+        <button class="icon-btn" onclick="closeModal('noteModal')">✕</button>
+      </div>
+      <input type="hidden" id="noteEditId" />
+      <div class="form-group">
+        <label>圖片網址（不佔空間，推薦貼連結）</label>
+        <input id="noteImgUrl" class="input" type="text" placeholder="https://..." />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>平台</label>
+          <select id="notePlatform" class="input"></select>
+        </div>
+        <div class="form-group">
+          <label>模型（選填）</label>
+          <input id="noteModel" class="input" type="text" placeholder="例：Leonardo Anime XL" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>正向咒語 (Prompt)</label>
+        <textarea id="notePrompt" class="input textarea" rows="3" placeholder="貼上完整提示詞..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>負向咒語 (Negative，選填)</label>
+        <input id="noteNegative" class="input" type="text" placeholder="例：Portrait" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Seed（選填）</label>
+          <input id="noteSeed" class="input" type="text" placeholder="例：4602408510" />
+        </div>
+        <div class="form-group">
+          <label>尺寸 / 比例（選填）</label>
+          <input id="noteSize" class="input" type="text" placeholder="例：888 × 888px" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>標籤（用逗號分隔）</label>
+        <input id="noteTags" class="input" type="text" placeholder="例：80s, 復古日漫, 跑車" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('noteModal')">取消</button>
+        <button class="btn-primary" onclick="saveNote()">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理平台彈窗（比照記帳本銀行帳戶管理） -->
+  <div id="platformModal" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>管理平台</h2>
+        <button class="icon-btn" onclick="closeModal('platformModal')">✕</button>
+      </div>
+      <div class="add-row">
+        <input id="newPlatformInput" class="input" type="text" placeholder="輸入新平台名稱..." />
+        <button class="btn-primary" onclick="addPlatform()">新增</button>
+      </div>
+      <div id="platformList" class="platform-list"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./data.js?v=20261218"></script>
+  <script src="./app.js?v=20261218"></script>
+</body>
+</html>
