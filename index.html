@@ -2,137 +2,287 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>符咒學</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>《符咒學》AI 詠唱圖鑑與筆記</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="./style.css?v=20261218" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <h1>符咒學</h1>
-    </div>
-    <nav class="tabs">
-      <button id="tabBtnPicker" class="tab-btn active" onclick="switchTab('picker')">挑選符咒</button>
-      <button id="tabBtnNotes" class="tab-btn" onclick="switchTab('notes')">符咒學筆記</button>
-    </nav>
-    <div class="top-actions">
-      <button class="icon-btn" onclick="toggleTheme()" title="切換深淺色">◐</button>
-      <button class="icon-btn" onclick="exportBackup()" title="匯出備份 JSON">↓</button>
-      <label class="icon-btn" title="匯入備份 JSON">
-        ↑
-        <input type="file" accept=".json" hidden onchange="importBackup(event)" />
-      </label>
+  <!-- 頂部導覽列 -->
+  <header class="top-header px-4 py-3">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <h1 class="text-base sm:text-lg heavy tracking-tight">《符咒學》</h1>
+        <div class="seg-group">
+          <button id="tabBtn_catalog" class="seg-btn active" onclick="switchTab('catalog')">圖鑑</button>
+          <button id="tabBtn_notes" class="seg-btn" onclick="switchTab('notes')">筆記</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <!-- 匯出 JSON（托盤 + 箭頭向上） -->
+        <button class="btn btn-icon" onclick="exportData()" title="匯出備份 JSON">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12" />
+            <path d="M7 8l5-5 5 5" />
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+        </button>
+        <!-- 匯入 JSON（托盤 + 箭頭向下） -->
+        <label class="btn btn-icon cursor-pointer" title="匯入備份 JSON">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V3" />
+            <path d="M7 10l5 5 5-5" />
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+          <input type="file" accept=".json" class="hidden" onchange="importData(event)" />
+        </label>
+        <!-- 深淺色切換 -->
+        <button class="btn btn-icon" onclick="toggleTheme()" title="切換深淺色主題">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <!-- 分頁一：挑選符咒 -->
-    <section id="viewPicker" class="view active">
-      <div class="toolbar">
-        <input id="searchInput" class="input" type="text" placeholder="搜尋中文或英文關鍵字..." oninput="renderCards()" />
-        <div id="categoryBar" class="chip-bar"></div>
+  <main class="max-w-4xl mx-auto px-4 pt-4 space-y-4">
+    <!-- ==================== 分頁 1：圖鑑（詞庫） ==================== -->
+    <section id="tab-catalog" class="tab-content active space-y-3">
+      <!-- 搜尋與工具列 -->
+      <div class="card p-3 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <input type="text" id="catalogSearch" class="input flex-1 py-2 text-sm" placeholder="搜尋中文、英文詞條或分類..." oninput="renderCatalog()" />
+          <div class="seg-group shrink-0">
+            <button id="catView_card" class="seg-btn active" onclick="setCatalogView('card')">卡片</button>
+            <button id="catView_list" class="seg-btn" onclick="setCatalogView('list')">條列</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div id="categoryChips" class="cat-scroll flex-1"></div>
+          <button class="btn text-xs px-2.5 py-1.5 shrink-0" onclick="openDictModal()">辭典頁</button>
+        </div>
       </div>
-      <div id="cardGrid" class="card-grid"></div>
+
+      <!-- 已選咒語預覽條 -->
+      <div id="selectedPreviewBox" class="card p-3 hidden">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-bold" style="color:var(--text-muted)">已勾選咒語（<span id="selectedCountTop">0</span>）</span>
+        </div>
+        <p id="selectedPreviewText" class="text-xs leading-relaxed break-words"></p>
+      </div>
+
+      <!-- 詞條清單容器 -->
+      <div id="catalogContainer"></div>
     </section>
 
-    <!-- 分頁二：符咒學筆記 -->
-    <section id="viewNotes" class="view">
-      <div class="toolbar notes-toolbar">
-        <div class="notes-filter-row">
-          <select id="filterPlatform" class="input select-sm" onchange="renderNotes()">
-            <option value="">全部平台</option>
-          </select>
-          <input id="noteSearchInput" class="input" type="text" placeholder="搜尋咒語、模型或標籤..." oninput="renderNotes()" />
+    <!-- ==================== 分頁 2：筆記（收藏作品與參數） ==================== -->
+    <section id="tab-notes" class="tab-content space-y-3">
+      <div class="card p-3 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <input type="text" id="noteSearch" class="input flex-1 py-2 text-sm" placeholder="搜尋筆記、Prompt、標籤、模型..." oninput="renderNotes()" />
+          <button class="btn btn-primary btn-icon shrink-0" onclick="openNoteModal()" title="新增筆記">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
         </div>
-        <div class="notes-actions">
-          <button class="btn-secondary" onclick="openPlatformModal()">管理平台</button>
-          <button class="btn-primary fab-inline" onclick="openNoteModal()" title="新增筆記">＋</button>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 flex-1 min-w-[160px]">
+            <select id="notePlatformFilter" class="input py-1.5 text-xs flex-1" onchange="renderNotes()">
+              <option value="">全部平台</option>
+            </select>
+            <button class="btn text-xs px-3 py-1.5 shrink-0" onclick="openPlatformModal()">管理平台</button>
+          </div>
+          <div class="seg-group shrink-0">
+            <button id="noteView_card" class="seg-btn active" onclick="setNoteView('card')">卡片</button>
+            <button id="noteView_list" class="seg-btn" onclick="setNoteView('list')">條列</button>
+          </div>
         </div>
       </div>
-      <div id="notesGrid" class="notes-grid"></div>
+
+      <div id="notesContainer"></div>
     </section>
   </main>
 
-  <!-- 底部浮動列 -->
-  <footer id="selectionBar" class="selection-bar">
-    <div class="selection-info">
-      <span id="selectedCount" class="count-badge">0</span>
-      <div id="selectedPreview" class="preview-text">尚未勾選任何標籤</div>
-    </div>
-    <div class="selection-actions">
-      <button class="btn-secondary" onclick="clearSelection()">清空</button>
-      <button class="btn-secondary" onclick="copyTags()">抄錄</button>
-      <button class="btn-primary" onclick="copyChant()">詠唱</button>
-    </div>
-  </footer>
+  <!-- ==================== 底部浮動動作列（統一 / 斜角純 SVG） ==================== -->
+  <nav class="bottom-bar">
+    <!-- 掃帚：清空 / 解除 -->
+    <button class="nav-item" onclick="clearSelected()" title="清空勾選">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <!-- 彎曲木柄 -->
+        <path d="M19.5 4.5L13 11" />
+        <path d="M13 11c-.6.6-1.4.8-2 .4" />
+        <!-- 束帶 -->
+        <path d="M10.2 10.2l3.6 3.6" />
+        <!-- 飄逸掃帚尾端 -->
+        <path d="M10.2 10.2C7.4 10.8 4.8 13.5 4 17.5c2.2.8 5.2-.4 7.8-2.7" />
+        <path d="M7.2 14.5L5.5 16.5" />
+        <!-- 簡潔小星芒 -->
+        <path d="M6.5 6.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2" />
+      </svg>
+      <span>解除</span>
+    </button>
 
-  <!-- 新增/編輯筆記彈窗 -->
-  <div id="noteModal" class="modal hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="noteModalTitle">新增筆記</h2>
-        <button class="icon-btn" onclick="closeModal('noteModal')">✕</button>
+    <!-- 羽毛筆 / 畫筆：抄錄 -->
+    <button class="nav-item" onclick="copySelected()" title="複製已選咒語">
+      <span id="selectedBadge" class="count-badge hidden">0</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.24 3.76a5 5 0 0 0-7.07 0L5.5 11.43 4 19l7.57-1.5 7.67-7.67a5 5 0 0 0 0-7.07z" />
+        <path d="M16 8L4 20" />
+        <path d="M14.5 14.5H9.5" />
+      </svg>
+      <span>抄錄</span>
+    </button>
+
+    <!-- 魔法棒：詠唱 / AI 潤飾 -->
+    <button class="nav-item" onclick="openInvokeModal()" title="AI 潤飾 / 組合詠唱">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.5 19.5L16.5 7.5" />
+        <path d="M13.5 10.5l1.5-1.5" stroke-width="2.6" />
+        <!-- 四角星芒 -->
+        <path d="M19 3l.6 1.9L21.5 5.5l-1.9.6L19 8l-.6-1.9L16.5 5.5l1.9-.6z" stroke-width="1.3" />
+        <path d="M9 4l.4 1.1L10.5 5.5l-1.1.4L9 7l-.4-1.1L7.5 5.5l1.1-.4z" stroke-width="1.2" />
+        <path d="M19.5 13.5l.4 1.1 1.1.4-1.1.4-.4 1.1-.4-1.1-1.1-.4 1.1-.4z" stroke-width="1.2" />
+      </svg>
+      <span>詠唱</span>
+    </button>
+  </nav>
+
+  <!-- ==================== Modal：新增 / 編輯筆記 ==================== -->
+  <div id="noteModal" class="modal-overlay hidden">
+    <div class="modal space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="noteModalTitle" class="text-base bold">新增符咒筆記</h3>
+        <button class="btn text-xs px-2.5 py-1" onclick="closeModal('noteModal')">關閉</button>
       </div>
       <input type="hidden" id="noteEditId" />
-      <div class="form-group">
-        <label>圖片網址（不佔空間，推薦貼連結）</label>
-        <input id="noteImgUrl" class="input" type="text" placeholder="https://..." />
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>平台</label>
-          <select id="notePlatform" class="input"></select>
+
+      <!-- 雙軌圖片區 -->
+      <div class="pill p-3 space-y-2">
+        <label class="text-xs font-semibold block" style="color:var(--text-muted)">參考圖片（貼上網址，或直接按 Ctrl+V 貼上截圖 / 選檔）</label>
+        <div class="flex gap-2">
+          <input type="text" id="noteImgUrl" class="input text-xs py-1.5 flex-1" placeholder="https://... 或 ./images/..." oninput="previewNoteImg(this.value)" />
+          <label class="btn text-xs px-3 py-1.5 shrink-0 cursor-pointer">
+            上傳
+            <input type="file" accept="image/*" class="hidden" onchange="handleNoteImgFile(event)" />
+          </label>
         </div>
-        <div class="form-group">
-          <label>模型（選填）</label>
-          <input id="noteModel" class="input" type="text" placeholder="例：Leonardo Anime XL" />
-        </div>
-      </div>
-      <div class="form-group">
-        <label>正向咒語 (Prompt)</label>
-        <textarea id="notePrompt" class="input textarea" rows="3" placeholder="貼上完整提示詞..."></textarea>
-      </div>
-      <div class="form-group">
-        <label>負向咒語 (Negative，選填)</label>
-        <input id="noteNegative" class="input" type="text" placeholder="例：Portrait" />
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Seed（選填）</label>
-          <input id="noteSeed" class="input" type="text" placeholder="例：4602408510" />
-        </div>
-        <div class="form-group">
-          <label>尺寸 / 比例（選填）</label>
-          <input id="noteSize" class="input" type="text" placeholder="例：888 × 888px" />
+        <div id="noteImgPreviewWrap" class="hidden relative mt-2">
+          <img id="noteImgPreview" src="" alt="preview" class="w-full max-h-44 object-contain rounded-xl bg-black/5" />
+          <button class="btn text-xs px-2 py-1 absolute top-2 right-2" onclick="clearNoteImg()">移除</button>
         </div>
       </div>
-      <div class="form-group">
-        <label>標籤（用逗號分隔）</label>
-        <input id="noteTags" class="input" type="text" placeholder="例：80s, 復古日漫, 跑車" />
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs" style="color:var(--text-muted)">生圖平台</label>
+          <select id="notePlatform" class="input mt-1 text-sm py-2"></select>
+        </div>
+        <div>
+          <label class="text-xs" style="color:var(--text-muted)">模型 / Model</label>
+          <input type="text" id="noteModel" class="input mt-1 text-sm py-2" placeholder="例：Leonardo Anime XL" />
+        </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn-secondary" onclick="closeModal('noteModal')">取消</button>
-        <button class="btn-primary" onclick="saveNote()">儲存</button>
+
+      <div>
+        <label class="text-xs" style="color:var(--text-muted)">正向咒語 (Prompt)</label>
+        <textarea id="notePrompt" class="input mt-1 text-sm" rows="3" placeholder="貼上完整 Prompt..."></textarea>
+      </div>
+      <div>
+        <label class="text-xs" style="color:var(--text-muted)">反向咒語 (Negative)</label>
+        <input type="text" id="noteNegative" class="input mt-1 text-sm py-2" placeholder="不想出現的元素..." />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs" style="color:var(--text-muted)">Seed</label>
+          <input type="text" id="noteSeed" class="input mt-1 text-sm py-2 tabular" placeholder="4602408510" />
+        </div>
+        <div>
+          <label class="text-xs" style="color:var(--text-muted)">尺寸</label>
+          <input type="text" id="noteSize" class="input mt-1 text-sm py-2 tabular" placeholder="888 × 888px" />
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs" style="color:var(--text-muted)">標籤（逗號分隔）</label>
+        <input type="text" id="noteTags" class="input mt-1 text-sm py-2" placeholder="80s, 復古日漫, 跑車" />
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button class="btn btn-primary flex-1 py-2.5" onclick="saveNote()">儲存筆記</button>
+        <button class="btn flex-1 py-2.5" onclick="closeModal('noteModal')">取消</button>
       </div>
     </div>
   </div>
 
-  <!-- 管理平台彈窗（比照記帳本銀行帳戶管理） -->
-  <div id="platformModal" class="modal hidden">
-    <div class="modal-card modal-sm">
-      <div class="modal-header">
-        <h2>管理平台</h2>
-        <button class="icon-btn" onclick="closeModal('platformModal')">✕</button>
+  <!-- ==================== Modal：管理平台（含拖曳排序） ==================== -->
+  <div id="platformModal" class="modal-overlay hidden">
+    <div class="modal space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base bold">管理平台</h3>
+        <span class="text-[11px]" style="color:var(--text-muted)">按住 ⠿ 可拖曳排序</span>
       </div>
-      <div class="add-row">
-        <input id="newPlatformInput" class="input" type="text" placeholder="輸入新平台名稱..." />
-        <button class="btn-primary" onclick="addPlatform()">新增</button>
+      <div id="platformList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+      <div class="flex gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+        <input type="text" id="newPlatformName" class="input text-sm py-2 flex-1" placeholder="新增平台名稱..." />
+        <button class="btn btn-primary btn-icon shrink-0" onclick="addPlatform()" title="新增平台">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
       </div>
-      <div id="platformList" class="platform-list"></div>
+      <div class="flex gap-2 pt-2">
+        <button class="btn btn-primary flex-1" onclick="savePlatforms()">完成</button>
+      </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <!-- ==================== Modal：詠唱 / 組合咒語 ==================== -->
+  <div id="invokeModal" class="modal-overlay hidden">
+    <div class="modal space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base bold">詠唱咒語組合</h3>
+        <button class="btn text-xs px-2.5 py-1" onclick="closeModal('invokeModal')">關閉</button>
+      </div>
+      <p class="text-xs" style="color:var(--text-muted)">可直接修改後複製，或一鍵送進 AI（如 Gemini / ChatGPT / Midjourney）潤飾。</p>
+      <textarea id="invokeTextarea" class="input text-sm" rows="5"></textarea>
+      <div class="flex gap-2">
+        <button class="btn btn-primary flex-1" onclick="copyInvokeText()">複製咒語</button>
+        <button class="btn flex-1" onclick="copyInvokeAsAIPrompt()">複製 AI 潤飾指令</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal：Midjourney 辭典整頁預覽 ==================== -->
+  <div id="dictModal" class="modal-overlay hidden">
+    <div class="modal space-y-3 max-w-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base bold">辭典整頁對照（免裁圖）</h3>
+        <button class="btn text-xs px-2.5 py-1" onclick="closeModal('dictModal')">關閉</button>
+      </div>
+      <p class="text-xs" style="color:var(--text-muted)">
+        將 <code>midjourney辞典.pdf</code> 批次轉成 JPG 放進 <code>./images/dict/page-1.jpg</code> ～ <code>page-57.jpg</code> 即可直接翻頁對照。
+      </p>
+      <div class="flex items-center justify-between gap-2">
+        <button class="btn text-xs px-3 py-1.5" onclick="changeDictPage(-1)">上一頁</button>
+        <div class="flex items-center gap-1.5 text-xs font-bold tabular">
+          第 <input type="number" id="dictPageInput" class="input w-16 py-1 px-2 text-center text-xs" min="1" max="57" value="1" onchange="setDictPage(this.value)" /> / 57 頁
+        </div>
+        <button class="btn text-xs px-3 py-1.5" onclick="changeDictPage(1)">下一頁</button>
+      </div>
+      <div class="pill p-2 text-center min-h-[240px] flex items-center justify-center">
+        <img id="dictPageImg" src="" alt="辭典頁面" class="max-w-full max-h-[60vh] rounded-lg object-contain" onerror="this.classList.add('hidden'); document.getElementById('dictImgMissing').classList.remove('hidden');" onload="this.classList.remove('hidden'); document.getElementById('dictImgMissing').classList.add('hidden');" />
+        <p id="dictImgMissing" class="text-xs hidden" style="color:var(--text-muted)">尚未放置 <code>./images/dict/page-<span id="dictMissingNum">1</span>.jpg</code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast">已複製</div>
 
   <script src="./data.js?v=20261218"></script>
   <script src="./app.js?v=20261218"></script>
